@@ -1,0 +1,18 @@
+# Build output
+/bin/
+*.exe
+
+# Runtime data (task artifacts, screenshots, reports)
+/data/
+/out/
+/tmp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Local agent memory
+/.workbuddy/

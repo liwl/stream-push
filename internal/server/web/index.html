@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stream Push · 压测控制台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">SP</div>
+      <div>
+        <div class="brand-name">Stream Push</div>
+        <div class="brand-sub">RTSP 压测控制台</div>
+      </div>
+    </div>
+    <nav>
+      <button class="nav-item active" data-view="dashboard">
+        <span class="nav-icon">▦</span> 概览
+      </button>
+      <button class="nav-item" data-view="tasks">
+        <span class="nav-icon">▤</span> 压测任务
+      </button>
+      <button class="nav-item" data-view="new">
+        <span class="nav-icon">＋</span> 新建压测
+      </button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="status-dot" id="healthDot"></div>
+      <span id="healthText">连接中...</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="viewTitle">概览</h1>
+        <p class="subtitle" id="viewSubtitle">RTSP 推流压力测试管理</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn ghost" id="refreshBtn">↻ 刷新</button>
+        <button class="btn primary" id="newTaskBtn">＋ 新建压测</button>
+      </div>
+    </header>
+
+    <!-- Dashboard -->
+    <section class="view" id="view-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-icon blue">▤</div><div><div class="stat-value" id="statTotal">0</div><div class="stat-label">总任务数</div></div></div>
+        <div class="stat-card"><div class="stat-icon amber">◷</div><div><div class="stat-value" id="statRunning">0</div><div class="stat-label">运行中</div></div></div>
+        <div class="stat-card"><div class="stat-icon green">✓</div><div><div class="stat-value" id="statDone">0</div><div class="stat-label">已完成</div></div></div>
+        <div class="stat-card"><div class="stat-icon red">✕</div><div><div class="stat-value" id="statFailed">0</div><div class="stat-label">失败/停止</div></div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>最近任务</h2><button class="link" id="viewAllTasks">查看全部 →</button></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>任务 ID</th><th>目标</th><th>流数</th><th>状态</th><th>进度</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody id="recentTasks"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>快速开始</h2></div>
+        <div class="quick-start">
+          <div class="quick-info">
+            <p>使用默认配置快速发起一次压测：<strong>10 路流 / TCP / 30 秒 / 自动截图验证</strong></p>
+            <p class="hint" id="sourceInfo">素材检测中...</p>
+          </div>
+          <button class="btn primary" id="quickStartBtn">🚀 启动默认压测</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tasks -->
+    <section class="view hidden" id="view-tasks">
+      <div class="panel">
+        <div class="panel-head"><h2>所有任务</h2><span class="count-badge" id="taskCount">0</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>任务 ID</th><th>目标</th><th>流数</th><th>时长</th><th>状态</th><th>进度</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody id="allTasks"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- New task form -->
+    <section class="view hidden" id="view-new">
+      <div class="panel form-panel">
+        <div class="panel-head"><h2>新建压测任务</h2></div>
+        <form id="taskForm">
+          <div class="form-grid">
+            <div class="field full">
+              <label>RTSP URL 模板 <span class="req">*</span></label>
+              <input type="text" id="fUrl" placeholder="rtsp://127.0.0.1:8554/live/stream_%03d" required>
+              <div class="hint">使用 %d 或 %03d 作为流编号占位符</div>
+            </div>
+            <div class="field">
+              <label>并发流数 <span class="req">*</span></label>
+              <input type="number" id="fCount" value="10" min="1" max="500" required>
+            </div>
+            <div class="field">
+              <label>持续时间（秒）</label>
+              <input type="number" id="fDuration" value="30" min="0">
+              <div class="hint">填 0 = 持续运行，需手动停止</div>
+            </div>
+            <div class="field">
+              <label>传输协议</label>
+              <select id="fTransport"><option value="tcp">TCP (interleaved)</option><option value="udp">UDP</option></select>
+            </div>
+            <div class="field">
+              <label>渐进启动（秒）</label>
+              <input type="number" id="fRamp" value="0" min="0">
+              <div class="hint">0 表示同时启动</div>
+            </div>
+            <div class="field">
+              <label>用户名</label>
+              <input type="text" id="fUser" placeholder="可选">
+            </div>
+            <div class="field">
+              <label>密码</label>
+              <input type="password" id="fPass" placeholder="可选">
+            </div>
+            <div class="field full">
+              <label class="check"><input type="checkbox" id="fShot" checked> 截图验证（从服务端拉流截图，验证画面可观看）</label>
+            </div>
+            <div class="field">
+              <label>截图延迟（秒）</label>
+              <input type="number" id="fShotDelay" value="5" min="1">
+            </div>
+            <div class="field">
+              <label>截图超时（秒）</label>
+              <input type="number" id="fShotTimeout" value="20" min="1">
+            </div>
+            <div class="field full">
+              <label>素材路径</label>
+              <input type="text" id="fSource" value="assets/test.ts">
+            </div>
+          </div>
+
+          <div class="adv-section">
+            <div class="adv-title" onclick="toggleAdv('advPlay')">📺 拉流压测（N 推 M 拉） <span class="adv-toggle" id="advPlayIcon">▸</span></div>
+            <div class="adv-body hidden" id="advPlay">
+              <div class="form-grid">
+                <div class="field full">
+                  <label class="check"><input type="checkbox" id="fPlayEnabled"> 启用拉流压测（在推流基础上增加拉流端）</label>
+                  <div class="hint">统计真实 RTP 丢包率、抖动、建连/首包耗时 P50/P95/P99</div>
+                </div>
+                <div class="field">
+                  <label>拉流端总数</label>
+                  <input type="number" id="fPlayCount" value="0" min="0">
+                  <div class="hint">按轮询分配到各推流</div>
+                </div>
+                <div class="field">
+                  <label>每流拉流端数</label>
+                  <input type="number" id="fPlayPerStream" value="0" min="0">
+                  <div class="hint">设置后优先于总数</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="adv-section">
+            <div class="adv-title" onclick="toggleAdv('advNetwork')">🌐 网络损伤参数 <span class="adv-toggle" id="advNetworkIcon">▾</span></div>
+            <div class="adv-body" id="advNetwork">
+              <div class="form-grid">
+                <div class="field">
+                  <label>带宽限制（kbps/流）</label>
+                  <input type="number" id="fBandwidth" value="0" min="0">
+                  <div class="hint">0 = 不限速</div>
+                </div>
+                <div class="field">
+                  <label>固定延迟（ms）</label>
+                  <input type="number" id="fLatency" value="0" min="0">
+                </div>
+                <div class="field">
+                  <label>抖动幅度（±ms）</label>
+                  <input type="number" id="fJitter" value="0" min="0">
+                </div>
+                <div class="field">
+                  <label>随机丢包率（%）</label>
+                  <input type="number" id="fLoss" value="0" min="0" max="100" step="0.1">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="adv-section">
+            <div class="adv-title" onclick="toggleAdv('advChurn')">🔌 随机断线模拟 <span class="adv-toggle" id="advChurnIcon">▾</span></div>
+            <div class="adv-body" id="advChurn">
+              <div class="form-grid">
+                <div class="field full">
+                  <label class="check"><input type="checkbox" id="fChurn"> 启用随机断线重连</label>
+                  <div class="hint">模拟网络不稳定或客户端掉线，测试服务端连接清理与恢复能力</div>
+                </div>
+                <div class="field">
+                  <label>断线间隔最小（秒）</label>
+                  <input type="number" id="fChurnMinInt" value="30" min="1">
+                </div>
+                <div class="field">
+                  <label>断线间隔最大（秒）</label>
+                  <input type="number" id="fChurnMaxInt" value="60" min="1">
+                </div>
+                <div class="field">
+                  <label>断线时长最小（秒）</label>
+                  <input type="number" id="fChurnMinDown" value="2" min="0">
+                </div>
+                <div class="field">
+                  <label>断线时长最大（秒）</label>
+                  <input type="number" id="fChurnMaxDown" value="5" min="0">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="adv-section">
+            <div class="adv-title" onclick="toggleAdv('advOther')">⚙️ 其他测试参数 <span class="adv-toggle" id="advOtherIcon">▸</span></div>
+            <div class="adv-body hidden" id="advOther">
+              <div class="form-grid">
+                <div class="field">
+                  <label>推流速度倍率</label>
+                  <select id="fSpeed">
+                    <option value="0.25">0.25x（慢速）</option>
+                    <option value="0.5">0.5x（半速）</option>
+                    <option value="1" selected>1x（实时）</option>
+                    <option value="2">2x（快速）</option>
+                    <option value="4">4x（极速）</option>
+                  </select>
+                  <div class="hint">加速推流可模拟更高负载</div>
+                </div>
+                <div class="field">
+                  <label>流名模式</label>
+                  <select id="fStreamName">
+                    <option value="sequential">顺序编号</option>
+                    <option value="random">随机名称</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>截图周期（秒）</label>
+                  <input type="number" id="fShotInterval" value="0" min="0">
+                  <div class="hint">0 = 只截一次；持续模式下可设周期重截</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn ghost" id="resetBtn">重置</button>
+            <button type="submit" class="btn primary" id="submitBtn">▶ 启动压测</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Task detail -->
+    <section class="view hidden" id="view-detail">
+      <div class="detail-head">
+        <button class="btn ghost" id="backBtn">← 返回</button>
+        <div><h2 id="detailId">-</h2><p class="subtitle" id="detailMeta"></p></div>
+        <div class="detail-actions">
+          <button class="btn danger" id="stopBtn">■ 停止</button>
+          <button class="btn" id="editBtn">✎ 编辑</button>
+          <button class="btn primary" id="restartBtn">↻ 重新运行</button>
+          <button class="btn ghost" id="deleteBtn">🗑 删除</button>
+        </div>
+      </div>
+      <div class="detail-stats" id="detailStats"></div>
+      <div class="panel" id="playPanel" style="display:none">
+        <div class="panel-head"><h2>拉流侧压测</h2><span class="stage-badge">N 推 M 拉</span></div>
+        <div class="detail-stats" id="playStats"></div>
+        <div class="table-wrap"><table><thead><tr><th>#</th><th>流地址</th><th>建连 ms</th><th>首包 ms</th><th>包数</th><th>丢包</th><th>抖动 ms</th><th>状态</th></tr></thead><tbody id="playRows"></tbody></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>实时进度</h2><span class="stage-badge" id="stageBadge">-</span></div>
+        <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+        <div class="progress-msg" id="progressMsg">-</div>
+      </div>
+      <div class="panel" id="streamPanel">
+        <div class="panel-head"><h2>逐路结果</h2></div>
+        <div class="table-wrap"><table><thead><tr><th>#</th><th>流地址</th><th>帧数</th><th>字节</th><th>重连</th><th>丢包</th><th>推流</th><th>截图</th></tr></thead><tbody id="streamRows"></tbody></table></div>
+      </div>
+      <div class="panel" id="shotsPanel">
+        <div class="panel-head"><h2>截图回验</h2></div>
+        <div class="shots-grid" id="shotsGrid"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
